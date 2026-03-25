@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Parakeet — AI Interview Helper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+<div class="app">
+
+  <!-- SETTINGS MODAL -->
+  <div class="modal-overlay" id="settingsModal">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title">⚙️ API Settings</div>
+        <button class="modal-close" onclick="closeSettings()">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">Choose your AI provider and paste your API key. Keys are stored only in your browser — never on GitHub.</p>
+        <div class="provider-tabs">
+          <button class="provider-tab active" onclick="selectProvider('claude',this)">🟣 Claude</button>
+          <button class="provider-tab" onclick="selectProvider('openai',this)">🟢 ChatGPT</button>
+          <button class="provider-tab" onclick="selectProvider('gemini',this)">🔵 Gemini</button>
+        </div>
+        <div class="provider-info" id="providerInfo"></div>
+        <div class="field">
+          <label class="field-label">API Key</label>
+          <div class="key-input-row">
+            <input type="password" id="apiKeyInput" class="field-input" placeholder="Paste your API key here…"/>
+            <button class="show-key-btn" onclick="toggleKeyVisibility()">👁</button>
+          </div>
+          <div class="field-hint" id="keyHint"></div>
+        </div>
+        <div class="field">
+          <label class="field-label">Model</label>
+          <select class="field-input" id="modelSelect"></select>
+        </div>
+        <div class="modal-status" id="modalStatus"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" onclick="closeSettings()">Cancel</button>
+        <button class="btn-primary" onclick="saveSettings()">Save & Connect</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">🦜</div>
+      <span>ParakeetAI</span>
+    </div>
+    <div class="tab-bar">
+      <button class="tab active" onclick="switchTab('interview')">Interview</button>
+      <button class="tab" onclick="switchTab('history')">History <span class="badge" id="historyCount">0</span></button>
+    </div>
+    <div class="header-right">
+      <div class="provider-pill" id="providerPill" onclick="openSettings()">
+        <span id="providerPillIcon">⚙️</span>
+        <span id="providerPillName">Setup</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- INTERVIEW VIEW -->
+  <div class="main view active" id="interviewView">
+
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <div class="sidebar-header">Sessions</div>
+      <div class="sessions-list" id="sessionsList"></div>
+      <button class="new-session-btn" onclick="newSession()">＋ New Session</button>
+    </div>
+
+    <!-- CENTER -->
+    <div class="center">
+
+      <!-- TOP BAR: type chips + timer + stop -->
+      <div class="interview-topbar">
+        <div class="type-selector">
+          <button class="type-chip active" onclick="setType(this,'General')">General</button>
+          <button class="type-chip" onclick="setType(this,'SWE / Coding')">SWE</button>
+          <button class="type-chip" onclick="setType(this,'System Design')">System</button>
+          <button class="type-chip" onclick="setType(this,'HR / Behavioral')">HR</button>
+        </div>
+        <div class="timer-area">
+          <span>⏱</span>
+          <span id="sessionTimer">0 secs</span>
+          <button class="stop-btn" onclick="stopListening()" title="Stop recording">✕</button>
+        </div>
+      </div>
+
+      <!-- ══════════════════════════════════════════════════
+           DETECTION MODE BAR  ← NEW
+           ══════════════════════════════════════════════════ -->
+      <div class="mode-bar">
+        <div class="mode-label">Detection mode</div>
+        <div class="mode-switcher">
+          <button class="mode-btn active" data-mode="toggle" onclick="setCaptureMode('toggle')">
+            🔀 Manual Toggle
+          </button>
+          <button class="mode-btn" data-mode="auto" onclick="setCaptureMode('auto')">
+            🤖 Auto Detect
+          </button>
+        </div>
+
+        <!-- SPEAKER TOGGLE — shown only in Toggle mode -->
+        <div class="speaker-toggle-panel" id="speakerTogglePanel">
+          <div class="speaker-label">Now speaking:</div>
+          <div class="speaker-switcher">
+            <button class="speaker-btn active" data-role="interviewer" onclick="setSpeakerRole('interviewer')">
+              👔 Interviewer
+            </button>
+            <button class="speaker-btn" data-role="me" onclick="setSpeakerRole('me')">
+              🙋 Me
+            </button>
+          </div>
+        </div>
+
+        <!-- AUTO MODE HINT — shown only in Auto mode -->
+        <div class="auto-hint" id="autoHint" style="display:none">
+          Short speech ending in <strong>?</strong> → question → AI answers.
+          Long speech → likely your answer → ignored (with confirmation).
+        </div>
+      </div>
+
+      <!-- NO KEY BANNER -->
+      <div class="no-key-banner" id="noKeyBanner" style="display:none">
+        <span>⚙️ No API key set.</span>
+        <button onclick="openSettings()">Configure now →</button>
+      </div>
+
+      <!-- LIVE STATUS BAR -->
+      <div class="live-bar" id="liveBar">
+        <span class="live-dot" id="statusDot"></span>
+        <span id="statusText">Click 🎤 to start listening</span>
+        <div class="waveform" id="waveform" style="display:none">
+          <div class="wave-bar"></div><div class="wave-bar"></div>
+          <div class="wave-bar"></div><div class="wave-bar"></div>
+          <div class="wave-bar"></div>
+        </div>
+      </div>
+
+      <!-- CARDS AREA -->
+      <div class="cards-area" id="cardsArea">
+        <div class="empty-state">
+          <div class="empty-icon">🎤</div>
+          <h3>Ready when you are</h3>
+          <p>Start the mic, choose your detection mode, then speak interview questions — AI answers automatically.</p>
+        </div>
+      </div>
+
+      <!-- BOTTOM BAR -->
+      <div class="bottom-bar">
+        <div class="input-row">
+          <button class="mic-btn" id="micBtn" onclick="toggleMic()">🎤</button>
+          <textarea class="question-input" id="questionInput"
+            placeholder="Or type a question manually…" rows="1"
+            onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+          <button class="clear-btn" onclick="clearCurrent()">✕ Clear</button>
+        </div>
+        <button class="ai-answer-btn" id="aiAnswerBtn" onclick="manualSubmit()">
+          ✦ AI Answer
+        </button>
+      </div>
+
+    </div>
+
+    <!-- RIGHT TIPS PANEL -->
+    <div class="right-panel">
+      <div class="panel-header">💡 Answer Tips</div>
+
+      <!-- MODE GUIDE — always visible -->
+      <div class="mode-guide">
+        <div class="guide-title">🔀 Manual Toggle</div>
+        <div class="guide-text">Switch to <strong>👔 Interviewer</strong> when they ask a question. Switch to <strong>🙋 Me</strong> when you're answering.</div>
+        <div class="guide-divider"></div>
+        <div class="guide-title">🤖 Auto Detect</div>
+        <div class="guide-text">AI guesses based on speech length and whether it ends with <strong>?</strong>. Works best when interviewer speaks clearly.</div>
+      </div>
+
+      <div class="panel-header" style="margin-top:4px">📌 Answer Tips</div>
+      <div class="tips-list" id="tipsList">
+        <div class="tip-card star"><div class="tip-label star">★ STAR Method</div>Situation → Task → Action → Result. Use for all behavioral questions.</div>
+        <div class="tip-card"><div class="tip-label default">Pause First</div>Take 2–3 seconds before answering. It signals confidence.</div>
+        <div class="tip-card"><div class="tip-label default">Ask Back</div>End with a smart follow-up question to show genuine interest.</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- HISTORY VIEW -->
+  <div class="view" id="historyView">
+    <div class="history-view" id="historyGrid"></div>
+  </div>
+
+</div>
+
+<script src="js/providers.js"></script>
+<script src="js/speech.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
